@@ -12,6 +12,7 @@
     "test:delivery-proof:db": "node scripts/test-delivery-proof-db.mjs",
     "test:ui": "node scripts/test-ui-layout.mjs",
     "test:panel": "node scripts/test-panel-revisions.mjs",
+    "test:rider-ratings": "node scripts/test-live-rider-ratings.mjs",
     "test:feedback:db": "node scripts/test-feedback-db.mjs",
     "test:dashboard-scroll": "node scripts/test-dashboard-scroll.mjs",
     "test:chatbot": "node scripts/test-chatbot-ai.mjs",

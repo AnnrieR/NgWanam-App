@@ -8,7 +8,8 @@ import { DeliveryProofDialog } from "./delivery-proof-dialog";
 import { OperationsOrders } from "@/components/operations-orders";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Star } from "lucide-react";
+import { RiderRatingSummaryCard } from "@/components/rider-rating-summary";
+import type { RiderRatingSummary } from "@/hooks/use-live-rider-ratings";
 
 type DeliveryOrdersPageProps = { searchParams: Promise<{ error?: string; updated?: string }> };
 
@@ -58,7 +59,6 @@ export default async function DeliveryOrdersPage({ searchParams }: DeliveryOrder
   const { error, updated } = await searchParams;
   const supabase = await createClient();
   const { data: summaries, error: ratingsError } = await supabase.rpc("get_rider_rating_summaries");
-  const summary = (summaries as { rider_id: string; average_rating: number; rating_count: number }[] | null)?.find(row => row.rider_id === user.id);
   const { data } = await supabase
     .from("deliveries")
     .select("id, created_at, status, delivered_at, orders(id, order_number, status, order_type, completed_at, created_at, contact_name, contact_phone, payments(method), order_items(item_name, quantity))")
@@ -91,7 +91,7 @@ export default async function DeliveryOrdersPage({ searchParams }: DeliveryOrder
       <DeliveryNotice error={error} updated={updated} />
       {/* Active work sits in "On the Way" - that is where a rider's buttons are. */}
       <h1 className="mb-4 text-3xl font-bold">Assigned Deliveries</h1>
-      <section aria-label="Your rider rating" className="mb-5 flex items-center gap-3 rounded-2xl border bg-background p-4"><Star aria-hidden="true" className="size-6 text-amber-500" /><div><h2 className="text-sm font-semibold">Your rider rating</h2><p className="mt-1 text-sm text-muted-foreground">{ratingsError ? "Ratings temporarily unavailable." : summary ? `${Number(summary.average_rating).toFixed(1)} / 5 · ${summary.rating_count} customer ${Number(summary.rating_count) === 1 ? "rating" : "ratings"}` : "No ratings yet. Customers can rate you after delivery."}</p></div></section>
+      <RiderRatingSummaryCard riderId={user.id} initial={(summaries ?? []) as RiderRatingSummary[]} failed={Boolean(ratingsError)} />
       <OperationsOrders defaultTab="assigned" mode="delivery" orders={orders} />
     </>
   );
