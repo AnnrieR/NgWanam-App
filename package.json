@@ -13,6 +13,8 @@
     "test:ui": "node scripts/test-ui-layout.mjs",
     "test:panel": "node scripts/test-panel-revisions.mjs",
     "test:rider-ratings": "node scripts/test-live-rider-ratings.mjs",
+    "test:rating-save": "node scripts/test-rating-compatibility.mjs",
+    "test:landing-layout": "node scripts/test-landing-alignment.mjs",
     "test:feedback:db": "node scripts/test-feedback-db.mjs",
     "test:dashboard-scroll": "node scripts/test-dashboard-scroll.mjs",
     "test:chatbot": "node scripts/test-chatbot-ai.mjs",

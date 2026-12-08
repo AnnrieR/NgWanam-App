@@ -51,12 +51,14 @@ for (const allowPublic of ["", "on"]) {
   assert.deepEqual(calls.at(-2), ["roles", ["customer"]]);
 }
 function nodes(tree) { return Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === "object" ? [tree, ...nodes(tree.props?.children)] : []; }
-let stars = 0;
+let stars = 0, draftComment = "", consent = false;
 const component = load("src/components/delivery-rating-form.tsx", {
   "lucide-react": icons, "@/components/ui/form": { Form: noop }, "@/components/ui/label": { Label: noop },
   "@/components/ui/textarea": { Textarea: noop }, "@/components/ui/button": { Button: noop },
   "@/app/(protected)/orders/[orderId]/rating-actions": { submitDeliveryRating: noop },
-}, { ...React, useState: () => [stars, value => { stars = value; }], useActionState: () => [{}, noop, false] });
+}, { ...React, useState: initial => typeof initial === "number" ? [stars, value => { stars = value; }]
+  : typeof initial === "string" ? [draftComment, value => { draftComment = value; }]
+    : [consent, value => { consent = value; }], useActionState: () => [{}, noop, false] });
 const render = () => nodes(component.DeliveryRatingForm({ orderId: id, riderName: "Rider", existingRating: null, existingComment: null, canRate: true }));
 for (const value of [1, 2, 3, 4, 5]) {
   render().find(node => node.props?.["aria-label"] === `${value} ${value === 1 ? "star" : "stars"}`).props.onClick();
@@ -65,6 +67,10 @@ for (const value of [1, 2, 3, 4, 5]) {
   assert.equal(tree.find(node => node.props?.name === "rating").props.value, value);
   assert(!tree.find(node => node.props?.name === "allowPublic").props.defaultChecked);
 }
+render().find(node => node.props?.name === "comment").props.onChange({ currentTarget: { value: "Keep my draft on failure" } });
+render().find(node => node.props?.name === "allowPublic").props.onChange({ currentTarget: { checked: true } });
+assert.equal(render().find(node => node.props?.name === "comment").props.value, "Keep my draft on failure");
+assert.equal(render().find(node => node.props?.name === "allowPublic").props.checked, true);
 const sql = fs.readFileSync("supabase/migrations/20261124010000_moderate_rider_feedback.sql", "utf8");
 assert(sql.includes("default 'pending'") && sql.includes("default false"));
 assert(sql.includes("p.role='admin'") && sql.includes("Only active administrators"));

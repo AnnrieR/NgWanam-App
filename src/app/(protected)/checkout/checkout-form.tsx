@@ -80,7 +80,7 @@ export function CheckoutForm({ defaultContactName, defaultContactPhone, defaultA
           <p className="mb-4 text-xs leading-5 text-muted-foreground">Select PWD, Senior Citizen, or both for different eligible customers in this order. Leave both unchecked for no request. Staff or rider will verify each customer&apos;s valid ID and eligibility. This is a request, not an approved discount.</p>
           <input type="hidden" name="discountRequest" value={discountRequest} />
           <div role="group" aria-labelledby="discount-request-title" className="grid gap-3 sm:grid-cols-2">
-            {(["pwd", "senior"] as const).map(type => <Label key={type} className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm">
+            {(["pwd", "senior"] as const).map(type => <Label key={type} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${discountRequest === type || discountRequest === "both" ? "border-red-500 bg-red-50 font-bold dark:bg-red-950/30" : "border-slate-200 dark:border-slate-700"}`}>
               <Input type="checkbox" aria-label={`${discountRequestLabels[type]} discount request`} checked={discountRequest === type || discountRequest === "both"} disabled={isPending} onChange={event => {
                 const checked = event.currentTarget.checked;
                 setDiscountRequest(previous => {

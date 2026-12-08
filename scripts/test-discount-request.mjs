@@ -100,6 +100,9 @@ for (const [type, checked, expected] of [["pwd", true, "pwd"], ["senior", true, 
   for (const option of ["pwd", "senior"]) {
     const checkbox = tree.find(node => node.props?.["aria-label"] === `${discount.discountRequestLabels[option]} discount request`);
     assert.equal(checkbox.props.checked, expected === option || expected === "both");
+    const optionLabel = tree.find(node => nodes(node.props?.children).includes(checkbox) && node.props?.className?.includes("cursor-pointer"));
+    assert(optionLabel, "Find the discount option card");
+    assert.equal(optionLabel.props.className.includes("border-red-500 bg-red-50"), checkbox.props.checked, "Highlight only selected PWD/Senior cards");
   }
   if (expected === "both") assert(JSON.stringify(tree).includes("not stacked discounts for one person"));
 }

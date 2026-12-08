@@ -11,15 +11,16 @@ export function OrderOnline({ samples }: { samples: OrderSample[] }) {
   return (
     <section className="scroll-mt-28" id="orderonline">
       <div className={containerClass}>
-        <div className="my-16 flex flex-col items-center min-[68rem]:my-[120px] min-[68rem]:flex-row">
-          <Reveal className="relative mb-20 w-full min-[68rem]:mb-0 min-[68rem]:mr-12 min-[68rem]:w-[46%]">
-            <div className="absolute -bottom-20 -left-14 z-[3] hidden w-[38%] min-[76rem]:block">
-              <div className="flex aspect-square -rotate-6 items-center justify-center rounded-full bg-[#DE3021] font-display text-3xl text-white drop-shadow-[-16px_16px_32px_rgba(0,0,0,0.35)]">
+        <div className="my-12 grid items-center gap-8 lg:my-20 lg:grid-cols-2 lg:gap-12">
+          <Reveal className="min-w-0 w-full">
+            <div data-order-illustration className="relative mx-auto w-full max-w-[34rem] pb-10 pl-6 sm:pl-10">
+            <div className="absolute bottom-0 left-0 z-[3] w-[28%]">
+              <div className="flex aspect-square items-center justify-center rounded-full bg-[#DE3021] font-display text-3xl text-white drop-shadow-[-16px_16px_32px_rgba(0,0,0,0.35)]">
                 <Image src="/landing/brand-mark.webp" alt="Ng-Wanam logo" width={96} height={96} className="size-[58%] object-contain" />
               </div>
             </div>
 
-            <div className="relative mx-auto w-full min-[48rem]:w-[90%] min-[68rem]:w-[34rem]">
+            <div className="relative w-full">
               <div className="w-[89%] overflow-hidden rounded-md bg-white shadow-[0px_16px_48px_rgba(0,0,0,0.08)] dark:bg-slate-900 dark:shadow-black/40">
                 <div className="flex items-center gap-1.5 bg-stone-100 px-3 py-2 dark:bg-slate-800">
                   <span className="size-2.5 rounded-full bg-red-400" />
@@ -65,9 +66,10 @@ export function OrderOnline({ samples }: { samples: OrderSample[] }) {
                 </div>
               </div>
             </div>
+            </div>
           </Reveal>
 
-          <Reveal className={cn("w-full text-center min-[68rem]:w-[54%]")} delay={150}>
+          <Reveal className="min-w-0 w-full text-center" delay={150}>
             <SectionHeading center eyebrow="For delivery or pre-order" title="Order Online" />
             <p className={cn(bodyTextClass, "min-[68rem]:mt-6")}>
               Fast and easy ordering from your computer or phone.
