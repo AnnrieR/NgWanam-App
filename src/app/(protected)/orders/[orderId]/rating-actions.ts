@@ -12,20 +12,11 @@ export async function submitDeliveryRating(_previous: RatingState, formData: For
   const orderId = String(formData.get("orderId") ?? "");
   const rating = Number(formData.get("rating"));
   const comment = String(formData.get("comment") ?? "").trim();
-  const allowPublic = formData.get("allowPublic") === "on";
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId) || !Number.isInteger(rating) || rating<1 || rating>5 || comment.length>500) return { error: "Choose 1–5 stars and keep your comment within 500 characters." };
   const supabase = await createClient();
-  let { error } = await supabase.rpc("submit_delivery_rating_with_consent", { p_order_id: orderId, p_rating: rating, p_comment: comment || null, p_allow_public: allowPublic });
-  let legacySave = false;
-  const missingConsentFunction = error && ["PGRST202", "42883"].includes(error.code) && error.message.includes("submit_delivery_rating_with_consent");
-  if (missingConsentFunction) {
-    // Support older deployed schemas only for a non-public submission. Both RPCs
-    // enforce own delivered-order eligibility and one rating per delivery.
-    // Never silently drop an explicit request to grant public-use consent.
-    if (allowPublic) return { error: "Public testimonial permission is not available yet. Uncheck the optional public-testimonial box to submit your rating without publication, or ask the administrator to finish the feedback update." };
-    ({ error } = await supabase.rpc("submit_delivery_rating", { p_order_id: orderId, p_rating: rating, p_comment: comment || null }));
-    legacySave = !error;
-  }
+  // Original RPC supports both baseline and moderated schemas and retains all
+  // own-delivered-order / once-only guards. No public-consent workflow remains.
+  const { error } = await supabase.rpc("submit_delivery_rating", { p_order_id: orderId, p_rating: rating, p_comment: comment || null });
   if (error) {
     console.warn("Delivery rating save unavailable:", error.code ?? "unknown");
     if (error.code === "23505" || error.message.includes("already been rated")) return { error: "You have already rated this delivery. Refresh to see your saved rating." };
@@ -34,5 +25,5 @@ export async function submitDeliveryRating(_previous: RatingState, formData: For
   }
   revalidateOrderViews(orderId);
   revalidatePath("/admin/feedback");
-  return { saved: true, ...(legacySave ? { notice: "Rating saved. It has not been published as a public testimonial." } : {}) };
+  return { saved: true, notice: "Rating saved. Your comment goes to admin for review; only admin-approved feedback is shared with your rider. Nothing is posted on the public website." };
 }

@@ -32,6 +32,7 @@ const navigation = {
     // Riders were told not to get a dashboard of their own — the delivery
     // queue is the whole job, so it is the first and primary entry.
     { href: "/delivery/orders", label: "Deliveries", icon: Truck },
+    { href: "/delivery/feedback", label: "Customer Feedback", icon: MessageSquare },
     { href: "/account", label: "Profile", icon: UserRound },
   ],
   admin: [

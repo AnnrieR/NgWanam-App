@@ -30,11 +30,11 @@ const actions = load("src/app/(protected)/admin/feedback/actions.ts", common);
 function form(values) { const result = new FormData(); for (const [key, value] of Object.entries(values)) result.set(key, value); return result; }
 for (const decision of ["approved", "private", "pending"]) {
   assert((await actions.moderateFeedback({}, form({ ratingId: id, decision, publicQuote: "Helpful rider." }))).saved);
-  assert.deepEqual(calls.at(-1), ["rpc", "moderate_rider_feedback", { p_rating_id: id, p_decision: decision, p_public_quote: decision === "approved" ? "Helpful rider." : null }]);
+  assert.deepEqual(calls.at(-1), ["rpc", "review_rider_feedback", { p_rating_id: id, p_decision: decision }]);
   assert.deepEqual(calls.at(-2), ["roles", ["admin"]]);
 }
-assert(refreshed.includes("/") && refreshed.includes("/admin/feedback"));
-for (const values of [{ ratingId: "bad", decision: "private" }, { ratingId: id, decision: "delete" }, { ratingId: id, decision: "approved", publicQuote: " " }, { ratingId: id, decision: "approved", publicQuote: "x".repeat(501) }]) {
+assert(refreshed.includes("/delivery/feedback") && refreshed.includes("/admin/feedback"));
+for (const values of [{ ratingId: "bad", decision: "private" }, { ratingId: id, decision: "delete" }]) {
   const before = calls.filter(call => call[0] === "rpc").length;
   assert((await actions.moderateFeedback({}, form(values))).error);
   assert.equal(calls.filter(call => call[0] === "rpc").length, before);
@@ -47,42 +47,58 @@ denied = false;
 const rating = load("src/app/(protected)/orders/[orderId]/rating-actions.ts", { ...common, "@/lib/revalidate-order-views": { revalidateOrderViews: noop } });
 for (const allowPublic of ["", "on"]) {
   assert((await rating.submitDeliveryRating({}, form({ orderId: id, rating: "4", comment: "Helpful rider", allowPublic }))).saved);
-  assert.deepEqual(calls.at(-1), ["rpc", "submit_delivery_rating_with_consent", { p_order_id: id, p_rating: 4, p_comment: "Helpful rider", p_allow_public: allowPublic === "on" }]);
+  assert.deepEqual(calls.at(-1), ["rpc", "submit_delivery_rating", { p_order_id: id, p_rating: 4, p_comment: "Helpful rider" }]);
   assert.deepEqual(calls.at(-2), ["roles", ["customer"]]);
 }
 function nodes(tree) { return Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === "object" ? [tree, ...nodes(tree.props?.children)] : []; }
-let stars = 0, draftComment = "", consent = false;
+let riderDenied = false, riderError = null, riderRows = [];
+const riderPage = load("src/app/(protected)/delivery/feedback/page.tsx", {
+  "@/lib/auth": { requireRole: async roles => { assert.deepEqual(roles, ["delivery"]); if (riderDenied) throw Error("forbidden"); } },
+  "@/lib/supabase/server": { createClient: async () => ({ rpc: async (...args) => {
+    assert.deepEqual(args, ["get_my_approved_rider_feedback"], "No caller-supplied rider ID or raw table fallback");
+    return { data: riderRows, error: riderError };
+  } }) },
+  "./refresh-button": { FeedbackRefreshButton: noop },
+}).default;
+assert(nodes(await riderPage()).some(node => node.props?.role === "status"));
+riderRows = [{ id, rating: 1, comment: "Negative feedback approved by admin", customer_initials: "J.D.", created_at: "2026-12-09T00:00:00Z" }];
+assert.equal(nodes(await riderPage()).filter(node => node.type === "article").length, 1);
+riderError = { code: "PGRST202" };
+assert(nodes(await riderPage()).some(node => node.props?.role === "alert"));
+assert(!nodes(await riderPage()).some(node => node.type === "article"), "Fail closed even with stale data alongside an error");
+riderDenied = true;
+await assert.rejects(riderPage(), /forbidden/);
+let stars = 0, draftComment = "";
 const component = load("src/components/delivery-rating-form.tsx", {
   "lucide-react": icons, "@/components/ui/form": { Form: noop }, "@/components/ui/label": { Label: noop },
   "@/components/ui/textarea": { Textarea: noop }, "@/components/ui/button": { Button: noop },
   "@/app/(protected)/orders/[orderId]/rating-actions": { submitDeliveryRating: noop },
 }, { ...React, useState: initial => typeof initial === "number" ? [stars, value => { stars = value; }]
-  : typeof initial === "string" ? [draftComment, value => { draftComment = value; }]
-    : [consent, value => { consent = value; }], useActionState: () => [{}, noop, false] });
+  : [draftComment, value => { draftComment = value; }], useActionState: () => [{}, noop, false] });
 const render = () => nodes(component.DeliveryRatingForm({ orderId: id, riderName: "Rider", existingRating: null, existingComment: null, canRate: true }));
 for (const value of [1, 2, 3, 4, 5]) {
   render().find(node => node.props?.["aria-label"] === `${value} ${value === 1 ? "star" : "stars"}`).props.onClick();
   const tree = render();
   assert.equal(tree.find(node => node.props?.role === "status").props.children, `${value.toFixed(1)} / 5`);
   assert.equal(tree.find(node => node.props?.name === "rating").props.value, value);
-  assert(!tree.find(node => node.props?.name === "allowPublic").props.defaultChecked);
+  assert(!tree.find(node => node.props?.name === "allowPublic"));
 }
 render().find(node => node.props?.name === "comment").props.onChange({ currentTarget: { value: "Keep my draft on failure" } });
-render().find(node => node.props?.name === "allowPublic").props.onChange({ currentTarget: { checked: true } });
 assert.equal(render().find(node => node.props?.name === "comment").props.value, "Keep my draft on failure");
-assert.equal(render().find(node => node.props?.name === "allowPublic").props.checked, true);
-const sql = fs.readFileSync("supabase/migrations/20261124010000_moderate_rider_feedback.sql", "utf8");
-assert(sql.includes("default 'pending'") && sql.includes("default false"));
+const sql = fs.readFileSync("supabase/migrations/20261209010000_admin_approved_rider_feedback.sql", "utf8");
+assert(sql.includes("default 'pending'"));
 assert(sql.includes("p.role='admin'") && sql.includes("Only active administrators"));
-assert(sql.includes("v_rating.rating<4") && sql.includes("not v_rating.allow_public"));
-assert(sql.includes("r.review_status='approved' and r.allow_public and r.rating>=4"));
+assert(!sql.includes("rating<4") && !sql.includes("rating>=4") && !sql.includes("not v_rating.allow_public"));
+assert(sql.includes("r.rider_id=(select auth.uid()) and r.rider_review_status='approved'"));
+assert(sql.includes("revoke all on function public.get_public_rider_testimonials() from public,anon,authenticated"));
 assert(!/delete from|truncate|drop table|set rating=|set comment=/i.test(sql));
 assert(!sql.includes("create or replace function public.get_rider_rating_summaries"), "Internal averages must remain unchanged");
-const publicReturn = sql.split("create function public.get_public_rider_testimonials()")[1].split("language sql")[0];
-assert(!/customer_id|rider_id|order_number|full_name|phone|address|comment/.test(publicReturn));
+const riderReturn = sql.split("create or replace function public.get_my_approved_rider_feedback()")[1].split("language plpgsql")[0];
+assert(!/customer_id|rider_id|order_number|full_name|phone|address/.test(riderReturn));
+assert(!fs.readFileSync("src/app/page.tsx", "utf8").includes("RiderTestimonials"));
 const checkout = fs.readFileSync("src/app/(protected)/checkout/checkout-form.tsx", "utf8");
 assert(checkout.includes('title: "GCash"') && !checkout.includes('title: "Manual GCash"'));
 assert(checkout.includes("3. Payment Method") && checkout.includes("font-semibold"));
 assert(fs.readFileSync("src/components/delivery-area-picker.tsx", "utf8").includes('selected ? "font-bold text-foreground"'));
 assert(fs.readFileSync("src/app/page.tsx", "utf8").includes("<Hero address={restaurant?.address}"));
-console.log("PASS panel revisions: admin/customer action guards, publish/private/pending transitions and errors, opt-in submission, numeric score 1.0–5.0 UI state, checkout label/highlights, address wiring, migration safety/source allowlists. Mocked services and SQL source checks only; not a real DB or hosted test.");
+console.log("PASS panel revisions: admin/customer action guards, rider approval/private/pending transitions, unchanged original submission RPC, numeric score 1.0–5.0 UI state, no public consent/testimonials, checkout highlights/address wiring, private-only migration/source allowlists. Mocked services and SQL source checks only; not a real DB or hosted test.");
