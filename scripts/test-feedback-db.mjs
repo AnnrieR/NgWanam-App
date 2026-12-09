@@ -40,6 +40,7 @@ try {
   `);
   if (withNovember) sql(database, fs.readFileSync("supabase/migrations/20261124010000_moderate_rider_feedback.sql", "utf8"));
   sql(database, fs.readFileSync("supabase/migrations/20261209010000_admin_approved_rider_feedback.sql", "utf8"));
+  sql(database, fs.readFileSync("supabase/migrations/20261209020000_fix_feedback_profile_lookup.sql", "utf8"));
   sql(database, `
     do $$ declare o uuid; positive uuid; negative uuid; legacy uuid; begin
       if exists(select 1 from public.delivery_ratings where rider_review_status<>'pending') then raise exception 'FAIL unsafe legacy default'; end if;

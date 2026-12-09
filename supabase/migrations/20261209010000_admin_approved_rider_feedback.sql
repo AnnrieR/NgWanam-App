@@ -30,7 +30,7 @@ returns table(id uuid,order_number bigint,rider_id uuid,rider_name text,customer
   rating integer,comment text,created_at timestamptz,review_status text)
 language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select 1 from public.profiles where id=(select auth.uid()) and role='admin' and is_active) then
+  if not exists(select 1 from public.profiles actor where actor.id=(select auth.uid()) and actor.role='admin' and actor.is_active) then
     raise exception 'Only active administrators can review rider feedback.';
   end if;
   return query select r.id,o.order_number,r.rider_id,rider.full_name,customer.full_name,
@@ -44,7 +44,7 @@ end $$;
 create or replace function public.review_rider_feedback(p_rating_id uuid,p_decision text)
 returns void language plpgsql security definer set search_path='' as $$
 begin
-  if not exists(select 1 from public.profiles where id=(select auth.uid()) and role='admin' and is_active) then
+  if not exists(select 1 from public.profiles actor where actor.id=(select auth.uid()) and actor.role='admin' and actor.is_active) then
     raise exception 'Only active administrators can review rider feedback.';
   end if;
   if p_decision is null or p_decision not in ('approved','private','pending') then raise exception 'Invalid review decision.'; end if;
@@ -59,7 +59,7 @@ create or replace function public.get_my_approved_rider_feedback()
 returns table(id uuid,rating integer,comment text,customer_initials text,created_at timestamptz)
 language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select 1 from public.profiles where id=(select auth.uid()) and role='delivery' and is_active) then
+  if not exists(select 1 from public.profiles actor where actor.id=(select auth.uid()) and actor.role='delivery' and actor.is_active) then
     raise exception 'Only active riders can read their approved feedback.';
   end if;
   return query select r.id,r.rating,r.comment,
